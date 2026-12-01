@@ -15,8 +15,18 @@ fn part1(input: &str) -> u32 {
         .unwrap()
 }
 
-fn part2(input: &str) -> u64 {
-    todo!()
+fn part2(input: &str) -> u32 {
+    let mut ms: MultiSet<u32> = MultiSet::new();
+
+    for line in input.lines() {
+        let item: u32 = line.parse().unwrap();
+        ms.add(item);
+    }
+
+    ms.bottom_n(3)
+        .into_iter()
+        .reduce(|acc, item| acc * item)
+        .unwrap()
 }
 
 fn main() {
@@ -38,6 +48,6 @@ mod tests {
 
     #[test]
     fn part2_example() {
-        assert_eq!(part2(EXAMPLE), 0);
+        assert_eq!(part2(EXAMPLE), 193050);
     }
 }

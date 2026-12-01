@@ -41,6 +41,20 @@ where
             .map(|(item, _count)| item.clone())
             .collect()
     }
+
+    pub fn bottom_n(&self, n: usize) -> Vec<T>
+    where
+        T: Clone,
+    {
+        let mut items: Vec<(&T, &usize)> = self.backing.iter().collect();
+        items.sort_by_key(|(_item, count)| *count);
+        items
+            .iter()
+            .take(n)
+            .cloned()
+            .map(|(item, _count)| item.clone())
+            .collect()
+    }
 }
 
 #[cfg(test)]
@@ -82,7 +96,7 @@ mod tests {
     }
 
     #[test]
-    fn top_n_basic() {
+    fn top_bottom_n_basic() {
         let mut ms: MultiSet<String> = MultiSet::new();
         let item = String::from("Five");
         for _ in 0..5 {
@@ -91,5 +105,6 @@ mod tests {
         ms.add(String::from("One"));
 
         assert_eq!(ms.top_n(1), vec![String::from("Five")]);
+        assert_eq!(ms.bottom_n(1), vec![String::from("One")]);
     }
 }
