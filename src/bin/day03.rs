@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use aoc26::read_input;
 
 fn part1(input: &str) -> usize {
@@ -35,7 +37,47 @@ fn part1(input: &str) -> usize {
 }
 
 fn part2(input: &str) -> usize {
-    0
+    let trees: BTreeSet<(isize, isize)> = input
+        .lines()
+        .enumerate()
+        .flat_map(|(i, line)| {
+            line.chars()
+                .enumerate()
+                .filter(|(_j, c)| *c == '#')
+                .map(move |(j, _c)| (i as isize, j as isize))
+        })
+        .collect();
+
+    let mut count = 0usize;
+
+    for (i, j) in trees.iter() {
+        // Test every point right and down from current tree:
+        for (i2, j2) in trees.iter().filter(|(i2, j2)| i2 >= i && j2 > j) {
+            let dj = j2 - j;
+            let di = i2 - i;
+
+            if dj == 0 && di == 0 {
+                continue;
+            }
+
+            // We've found the next clockwise point and it's distance.
+            // So we can now test if the two other points of the square exist
+            // The next clockwise point is lower by the horizontal distance, and more left by the
+            // vertical distance:
+            let i3 = i2 + dj;
+            let j3 = j2 - di;
+
+            // The final point is higher by the horizontal distance and more left by the vertical distance:
+            let i4 = i + dj;
+            let j4 = j - di;
+
+            if trees.contains(&(i3, j3)) && trees.contains(&(i4, j4)) {
+                count += 1;
+            }
+        }
+    }
+
+    count
 }
 
 fn main() {
@@ -81,8 +123,23 @@ mod tests {
         assert_eq!(part1(MAP9), 5);
     }
 
+    const MAP10: &str = include_str!("../../examples/day03-10.txt");
+    const MAP11: &str = include_str!("../../examples/day03-11.txt");
+    const MAP12: &str = include_str!("../../examples/day03-12.txt");
+
     #[test]
-    fn part2_example() {
-        // assert_eq!(part2(EXAMPLE), 0);
+    fn part2_examples_1() {
+        assert_eq!(part2(MAP1), 1);
+        assert_eq!(part2(MAP10), 1);
+        assert_eq!(part2(MAP11), 1);
+        assert_eq!(part2(MAP12), 1);
+    }
+
+    #[test]
+    fn part2_examples_2() {
+        assert_eq!(part2(MAP1), 1);
+        assert_eq!(part2(MAP10), 1);
+        assert_eq!(part2(MAP11), 1);
+        assert_eq!(part2(MAP12), 1);
     }
 }
