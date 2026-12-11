@@ -52,19 +52,43 @@ fn part1(input: &str) -> usize {
 }
 
 fn try_construct(pattern: &str, solution: &str) -> bool {
-    println!("{pattern} < trying {solution}");
     for (p, s) in pattern.chars().zip(solution.chars().cycle()) {
-        if p == '?' {
+        if p == '?' || s == '?' {
             continue;
         }
         if p != s {
             return false;
         }
     }
-    true
+    // Don't count yet if solution is all wildcards
+    !solution.chars().all(|c| c == '?')
 }
 
 fn part2(input: &str) -> usize {
+    let pattern = &input.replace('\n', "");
+
+    let mut pat_chars = pattern.chars();
+
+    // Kickstart our queue with the first char
+    let mut solutions: VecDeque<String> =
+        VecDeque::from(vec![pat_chars.next().unwrap().to_string()]);
+
+    while let Some(mut solution) = solutions.pop_front() {
+        if try_construct(pattern, &solution) {
+            println!("> Printed {pattern} with {solution}");
+            return solution.len();
+        }
+
+        // Add options with the next char:
+        let next_char = pattern.chars().nth(solution.len());
+        match next_char {
+            Some(p) => {
+                solution.push(p);
+                solutions.push_back(solution);
+            }
+            None => continue,
+        }
+    }
     0
 }
 
@@ -78,11 +102,11 @@ fn main() {
 mod tests {
     use super::*;
 
-    const EXAMPLE: &str = include_str!("../../examples/day04.txt");
+    const EXAMPLE1: &str = include_str!("../../examples/day04-1.txt");
 
     #[test]
     fn part1_example() {
-        assert_eq!(part1(EXAMPLE), 16);
+        assert_eq!(part1(EXAMPLE1), 16);
     }
 
     #[test]
@@ -93,5 +117,12 @@ mod tests {
         assert_eq!(part1("??bg?v??"), 4);
         assert_eq!(part1("??b?????"), 1);
         assert_eq!(part1("???"), 1);
+    }
+
+    const EXAMPLE2: &str = include_str!("../../examples/day04-2.txt");
+
+    #[test]
+    fn part2_example() {
+        assert_eq!(part2(EXAMPLE2), 16);
     }
 }
