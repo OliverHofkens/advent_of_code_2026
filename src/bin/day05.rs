@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 
 use aoc26::read_input;
 
@@ -42,8 +42,17 @@ fn parse_ops(input: &str) -> Vec<Op> {
 
 fn apply(state: u64, op: &Op) -> u64 {
     match op {
-        Op::Append(a) => state * 10 + a,
-        Op::Mult(m) => state * m,
+        Op::Append(a) => {
+            if state > 999 {
+                state
+            } else {
+                state * 10 + a
+            }
+        }
+        Op::Mult(m) => {
+            let res = state * m;
+            if res > 9999 { state } else { res }
+        }
         Op::Div(d) => state / d,
         Op::Repl(a, b) => {
             let repr = state.to_string().replace(a, b);
@@ -51,7 +60,8 @@ fn apply(state: u64, op: &Op) -> u64 {
         }
         Op::Oct => {
             let repr = format!("{state:o}");
-            repr.parse().unwrap()
+            let res = repr.parse().unwrap();
+            if res > 9999 { state } else { res }
         }
         Op::Bksp => state / 10,
     }
@@ -76,8 +86,22 @@ fn part1(input: &str) -> u64 {
     seen.iter().sum()
 }
 
-fn part2(input: &str) -> usize {
-    0
+fn part2(input: &str) -> u64 {
+    let ops = parse_ops(input);
+    let mut seen: HashSet<u64> = HashSet::from([0]);
+    let mut queue: VecDeque<u64> = VecDeque::from([0]);
+
+    while let Some(num) = queue.pop_front() {
+        // Press each button, if an unseen number pops up, add it to the queue.
+        for op in &ops {
+            let res = apply(num, op);
+            if seen.insert(res) {
+                queue.push_back(res);
+            }
+        }
+    }
+
+    seen.iter().sum()
 }
 
 fn main() {
@@ -88,8 +112,6 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use crate::Op::Append;
-
     use super::*;
 
     const EXAMPLE: &str = include_str!("../../examples/day05.txt");
@@ -122,7 +144,14 @@ mod tests {
     }
 
     #[test]
+    fn microwave_limit() {
+        assert_eq!(apply(9999, &Op::Append(1)), 9999);
+        assert_eq!(apply(9999, &Op::Mult(2)), 9999);
+        assert_eq!(apply(9999, &Op::Oct), 9999);
+    }
+
+    #[test]
     fn part2_example() {
-        assert_eq!(part2(EXAMPLE), 0);
+        assert_eq!(part2(EXAMPLE), 35332647);
     }
 }
