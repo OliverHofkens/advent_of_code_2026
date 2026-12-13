@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use aoc26::read_input;
 
@@ -52,32 +52,66 @@ fn part1(input: &str) -> u32 {
     *graph.keys().next().unwrap()
 }
 
-enum Dir {
-    Up,
-    Down,
-    Left,
-    Right,
+fn manhattan_dist(graph: &HashMap<u32, HashSet<u32>>, a: u32, b: u32) -> usize {
+    if a == b {
+        return 0;
+    }
+    // BFS with distance tracking
+    let mut conns: VecDeque<(u32, usize)> = VecDeque::from([(a, 0)]);
+    let mut seen: HashSet<u32> = HashSet::new();
+
+    while let Some((id, dist)) = conns.pop_front() {
+        // Find the neighbors and if not the target point,
+        // add them to queue with distance + 1.
+        let next_dist = dist + 1;
+        for conn in graph.get(&id).unwrap() {
+            if *conn == b {
+                return next_dist;
+            } else if !seen.contains(conn) {
+                conns.push_back((*conn, next_dist));
+                seen.insert(*conn);
+            }
+        }
+    }
+    0
 }
 
-impl Dir {
-    fn next(&self) -> Dir {
-        // Clockwise
-        match self {
-            Dir::Up => Dir::Right,
-            Dir::Right => Dir::Down,
-            Dir::Down => Dir::Left,
-            Dir::Left => Dir::Up,
-        }
-    }
+fn derive_coord(
+    graph: &HashMap<u32, HashSet<u32>>,
+    corners: &[(u32, (usize, usize))],
+    pt: u32,
+) -> (i32, i32) {
+    let (c1id, _c1) = corners[0];
+    let (c2id, _c2) = corners[1];
+    // Dist from corners:
+    let d1 = manhattan_dist(graph, c1id, pt);
+    let d2 = manhattan_dist(graph, c2id, pt);
+    println!("Pt {pt} is {d1} away from {c1id} and {d2} away from {c2id}");
+    // Algebra time!
+    // d1 = r + c
+    // d2 = r + (H - c)
+    // Add together to eliminate and we get:
+    let side_len = graph.len().isqrt() - 1;
+    let row = (d1 + d2 - side_len) / 2;
+    let col = d1 - row;
 
-    fn step(&self, coord: (i32, i32)) -> (i32, i32) {
-        match &self {
-            Dir::Up => (coord.0 - 1, coord.1),
-            Dir::Right => (coord.0, coord.1 + 1),
-            Dir::Down => (coord.0 + 1, coord.1),
-            Dir::Left => (coord.0, coord.1 - 1),
-        }
-    }
+    (row as i32, col as i32)
+}
+
+fn translation(c1: (i32, i32), c2: (i32, i32)) -> (i32, i32) {
+    (c1.0 - c2.0, c1.1 - c2.1)
+}
+
+fn swap(pt: (i32, i32)) -> (i32, i32) {
+    (pt.1, pt.0)
+}
+
+fn neg_first(pt: (i32, i32)) -> (i32, i32) {
+    (-pt.0, pt.1)
+}
+
+fn neg_second(pt: (i32, i32)) -> (i32, i32) {
+    (pt.0, -pt.1)
 }
 
 fn part2(
@@ -87,83 +121,81 @@ fn part2(
     coord_3: (i32, i32),
     target_id: u32,
 ) -> (i32, i32) {
-    let mut graph = parse(input);
+    let graph = parse(input);
 
     // Build a relative coordinate map based on connections.
-    // Everything is relative to the first corner we find.
     let area = graph.len();
-    let mut map: HashMap<u32, (i32, i32)> = HashMap::with_capacity(area);
+    let side_len = area.isqrt() - 1;
+    let mut corners: Vec<(u32, (usize, usize))> = Vec::new();
 
-    // Start at a corner:
-    let mut curr_coord = (0, 0);
-    let mut curr_direction = Dir::Right;
-    let mut curr_id = graph
+    // Find the corners and assign them coordinates:
+    let corner_ids: Vec<u32> = graph
         .iter()
         .filter_map(|(id, v)| match v.len() {
             2 => Some(*id),
             _ => None,
         })
-        .next()
-        .unwrap();
-    map.insert(curr_id, curr_coord);
+        .collect();
 
-    println!("Picked: {:?}", curr_id);
-    println!("Placing at: {:?}", curr_coord);
-    println!("---");
+    corners.push((corner_ids[0], (0, 0)));
 
-    let mut candidates = graph.remove(&curr_id).unwrap();
-    for conns in graph.values_mut() {
-        conns.remove(&curr_id);
+    // Find a second corner on the same axis:
+    for c in &corner_ids[1..] {
+        if manhattan_dist(&graph, corners[0].0, *c) == side_len {
+            corners.push((*c, (0, side_len)));
+            break;
+        }
     }
 
-    while map.len() < area {
-        // Pick from the connections on the current point, with least amount of connections
-        curr_id = candidates
-            .iter()
-            .map(|id| (*id, graph.get(id).unwrap().len()))
-            .min_by_key(|(_id, len)| *len)
-            .unwrap()
-            .0;
+    // Derive coordinates for the given points 1, 2, and 3:
+    let mut p1 = derive_coord(&graph, &corners, 1);
+    let mut p2 = derive_coord(&graph, &corners, 2);
+    let mut p3 = derive_coord(&graph, &corners, 3);
+    let mut target_orig = derive_coord(&graph, &corners, target_id);
 
-        curr_coord = curr_direction.step(curr_coord);
-        println!("Candidates: {:?}", candidates);
-        println!("Picked: {:?}", curr_id);
-        println!("Placing at: {:?}", curr_coord);
+    println!("Corners: {:?}", corners);
+    println!("Coords: 1: {:?}, 2: {:?}, 3: {:?}", p1, p2, p3);
 
-        map.insert(curr_id, curr_coord);
-
-        candidates = graph.remove(&curr_id).unwrap();
-
-        // If the current point had only 1 connection left, we're at a corner
-        // meaning we switch direction:
-        if candidates.len() == 1 {
-            println!("> Was a corner, so switching direction.");
-            curr_direction = curr_direction.next();
+    // We want to find a rotation/reflection of our original coordinate system
+    // that results in a plain translation of points, i.e. d1 == d2 == d3
+    for do_swap in [false, true] {
+        if do_swap {
+            p1 = swap(p1);
+            p2 = swap(p2);
+            p3 = swap(p3);
+            target_orig = swap(target_orig);
         }
 
-        for conns in graph.values_mut() {
-            conns.remove(&curr_id);
+        for do_neg_first in [false, true] {
+            if do_neg_first {
+                p1 = neg_first(p1);
+                p2 = neg_first(p2);
+                p3 = neg_first(p3);
+                target_orig = neg_first(target_orig);
+            }
+
+            for do_neg_second in [false, true] {
+                if do_neg_second {
+                    p1 = neg_second(p1);
+                    p2 = neg_second(p2);
+                    p3 = neg_second(p3);
+                    target_orig = neg_second(target_orig);
+                }
+
+                let d1 = translation(p1, coord_1);
+                let d2 = translation(p2, coord_2);
+                let d3 = translation(p3, coord_3);
+                println!("d1: {:?} | d2: {:?} | d3: {:?}", d1, d2, d3);
+
+                if d1 == d2 && d2 == d3 {
+                    println!("Found it! D1: {:?}, D2: {:?}, D3: {:?}", d1, d2, d3);
+                    return (target_orig.0 - d1.0, target_orig.1 - d1.1);
+                }
+            }
         }
-        println!("---");
     }
 
-    println!("{:?}", map);
-
-    // Now construct the transformations to get the points at the given coordinates
-    // Let's calculate the distance from each point to its target.
-    // This will reveal whether this is just a translation or also rotation or flipping:
-    let p1 = map.get(&1).unwrap();
-    let p2 = map.get(&2).unwrap();
-    let p3 = map.get(&3).unwrap();
-
-    let d1 = (p1.0 - coord_1.0, p1.1 - coord_1.1);
-    let d2 = (p2.0 - coord_2.0, p2.1 - coord_2.1);
-    let d3 = (p3.0 - coord_3.0, p3.1 - coord_3.1);
-    println!("d1: {:?} | d2: {:?} | d3: {:?}", d1, d2, d3);
-
-    let target_orig = map.get(&target_id).unwrap();
-
-    (target_orig.0 - d1.0, target_orig.1 - d1.1)
+    (0, 0)
 }
 
 fn main() {
