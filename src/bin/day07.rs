@@ -5,9 +5,9 @@ use regex::Regex;
 
 #[derive(Debug)]
 enum Desc {
-    Loc(String, i32, i32),
-    Relative(String, i32, i32, String),
-    Between(String, String, String),
+    Loc(i32, i32),
+    Relative(i32, i32, String),
+    Between(String, String),
 }
 
 fn parse(input: &str) -> HashMap<String, Desc> {
@@ -19,18 +19,13 @@ fn parse(input: &str) -> HashMap<String, Desc> {
     for cap in re_isat.captures_iter(input) {
         res.insert(
             cap[1].to_string(),
-            Desc::Loc(
-                cap[1].to_string(),
-                cap[2].parse().unwrap(),
-                cap[3].parse().unwrap(),
-            ),
+            Desc::Loc(cap[2].parse().unwrap(), cap[3].parse().unwrap()),
         );
     }
     for cap in re_relative.captures_iter(input) {
         res.insert(
             cap[1].to_string(),
             Desc::Relative(
-                cap[1].to_string(),
                 cap[2].parse().unwrap(),
                 cap[3].parse().unwrap(),
                 cap[4].to_string(),
@@ -40,7 +35,7 @@ fn parse(input: &str) -> HashMap<String, Desc> {
     for cap in re_between.captures_iter(input) {
         res.insert(
             cap[1].to_string(),
-            Desc::Between(cap[1].to_string(), cap[2].to_string(), cap[3].to_string()),
+            Desc::Between(cap[2].to_string(), cap[3].to_string()),
         );
     }
     res
@@ -51,11 +46,11 @@ fn ops_to_adjacency<'a>(ops: &'a HashMap<String, Desc>) -> HashMap<&'a str, Hash
 
     for (key, desc) in ops.iter() {
         match desc {
-            Desc::Loc(_, _, _) => res.insert(key.as_str(), HashSet::new()),
-            Desc::Relative(_, _, _, other) => {
+            Desc::Loc(_, _) => res.insert(key.as_str(), HashSet::new()),
+            Desc::Relative(_, _, other) => {
                 res.insert(key.as_str(), HashSet::from([other.as_str()]))
             }
-            Desc::Between(_, a, b) => {
+            Desc::Between(a, b) => {
                 res.insert(key.as_str(), HashSet::from([a.as_str(), b.as_str()]))
             }
         };
@@ -93,22 +88,19 @@ fn topological_sort<'a>(adj: &HashMap<&'a str, HashSet<&str>>) -> Vec<&'a str> {
 
 fn part1(input: &str) -> (i32, i32) {
     let ops = parse(input);
-    println!("{:?}", ops);
     let adjacency = ops_to_adjacency(&ops);
-    println!("{:?}", adjacency);
     let sorted = topological_sort(&adjacency);
-    println!("{:?}", sorted);
 
     let mut locations: HashMap<&str, (i32, i32)> = HashMap::new();
 
     for id in sorted {
         let loc = match ops.get(&id.to_string()).unwrap() {
-            Desc::Loc(_, a, b) => (*a, *b),
-            Desc::Relative(_, a, b, rel) => {
+            Desc::Loc(a, b) => (*a, *b),
+            Desc::Relative(a, b, rel) => {
                 let src = locations.get(rel.as_str()).unwrap();
                 (src.0 + a, src.1 + b)
             }
-            Desc::Between(_, a, b) => {
+            Desc::Between(a, b) => {
                 let pt1 = locations.get(a.as_str()).unwrap();
                 let pt2 = locations.get(b.as_str()).unwrap();
                 let xdist = pt2.0 - pt1.0;
@@ -118,7 +110,6 @@ fn part1(input: &str) -> (i32, i32) {
         };
 
         if id == "SHOVEL" {
-            println!("Locations: {:?}", locations);
             return loc;
         } else {
             locations.insert(id, loc);
